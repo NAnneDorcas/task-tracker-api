@@ -59,7 +59,7 @@ describe("Task Tracker API", () => {
     expect(response.body.id).toBe(createResponse.body.id);
   });
 
-  it("should update a task", async () => {
+  it("should update task status", async () => {
     const createResponse = await request(app)
       .post("/tasks")
       .send({ title: "Update task", description: "Before update" });
@@ -86,7 +86,7 @@ describe("Task Tracker API", () => {
     expect(verifyResponse.status).toBe(404);
   });
 
-  it("should return 400 for invalid task payload", async () => {
+  it("should reject invalid task status", async () => {
     const createResponse = await request(app)
       .post("/tasks")
       .send({ title: "Invalid task", description: "Invalid" });
@@ -96,6 +96,7 @@ describe("Task Tracker API", () => {
       .send({ status: "broken" });
 
     expect(response.status).toBe(400);
+    expect(response.body).toHaveProperty("error");
   });
 
   it("should return 404 for unknown task id", async () => {
