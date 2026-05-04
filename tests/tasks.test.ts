@@ -1,0 +1,106 @@
+import request from "supertest";
+import app from "../src/app";
+import { clearTasks } from "../src/store/task.store";
+
+describe("Task Tracker API", () => {
+  beforeEach(() => {
+    clearTasks();
+  });
+
+  it("should return API health", async () => {
+    const response = await request(app).get("/health");
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ status: "ok" });
+  });
+
+  it("should create a task", async () => {
+    const payload = { title: "Test task", description: "Example description" };
+    const response = await request(app).post("/tasks").send(payload);
+
+    expect(response.status).toBe(201);
+    expect(response.body).toMatchObject({
+      title: payload.title,
+      description: payload.description,
+      status: "todo",
+    });
+    expect(response.body.id).toBeDefined();
+    expect(response.body.createdAt).toBeDefined();
+    expect(response.body.updatedAt).toBeDefined();
+  });
+
+  it("should fail when title is missing", async () => {
+    const response = await request(app)
+      .post("/tasks")
+      .send({ description: "Missing title" });
+
+    expect(response.status).toBe(400);
+    expect(response.body).toHaveProperty("error");
+  });
+
+  it("should list tasks", async () => {
+    await request(app).post("/tasks").send({ title: "List task", description: "Task body" });
+
+    const response = await request(app).get("/tasks");
+
+    expect(response.status).toBe(200);
+    expect(Array.isArray(response.body)).toBe(true);
+    expect(response.body).toHaveLength(1);
+  });
+
+  it("should return a task by id", async () => {
+    const createResponse = await request(app)
+      .post("/tasks")
+      .send({ title: "Get task", description: "Detail" });
+
+    const response = await request(app).get(`/tasks/${createResponse.body.id}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.id).toBe(createResponse.body.id);
+  });
+
+  it("should update a task", async () => {
+    const createResponse = await request(app)
+      .post("/tasks")
+      .send({ title: "Update task", description: "Before update" });
+
+    const response = await request(app)
+      .patch(`/tasks/${createResponse.body.id}`)
+      .send({ status: "in_progress" });
+
+    expect(response.status).toBe(200);
+    expect(response.body.status).toBe("in_progress");
+    expect(response.body.updatedAt).not.toBe(createResponse.body.updatedAt);
+  });
+
+  it("should delete a task", async () => {
+    const createResponse = await request(app)
+      .post("/tasks")
+      .send({ title: "Delete task", description: "Remove me" });
+
+    const response = await request(app).delete(`/tasks/${createResponse.body.id}`);
+
+    expect(response.status).toBe(204);
+
+    const verifyResponse = await request(app).get(`/tasks/${createResponse.body.id}`);
+    expect(verifyResponse.status).toBe(404);
+  });
+
+  it("should return 400 for invalid task payload", async () => {
+    const createResponse = await request(app)
+      .post("/tasks")
+      .send({ title: "Invalid task", description: "Invalid" });
+
+    const response = await request(app)
+      .patch(`/tasks/${createResponse.body.id}`)
+      .send({ status: "broken" });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("should return 404 for unknown task id", async () => {
+    const response = await request(app).get("/tasks/unknown-id");
+
+    expect(response.status).toBe(404);
+  });
+});
